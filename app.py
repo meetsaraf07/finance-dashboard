@@ -59,7 +59,7 @@ def logout():
     logout_user()
     return redirect(url_for('login'))
 
-# --- PROFILE MANAGEMENT (User Self-Service) ---
+# --- PROFILE MANAGEMENT ---
 
 @app.route('/profile', methods=['GET', 'POST'])
 @login_required
@@ -77,27 +77,22 @@ def profile():
 @app.route('/dashboard')
 @login_required
 def dashboard():
-    # Feature: Data Filtering via Query Parameters
-    filter_type = request.args.get('type') # Gets 'Income' or 'Expense' from URL
+    filter_type = request.args.get('type')
     
-    # 1. Calculate Global Analytics (Always based on total data)
     income = db.session.query(func.sum(Transaction.amount)).filter_by(type='Income').scalar() or 0
     expense = db.session.query(func.sum(Transaction.amount)).filter_by(type='Expense').scalar() or 0
     balance = income - expense
 
-    # 2. Role-Based Data Fetching
     transactions = []
     category_insights = []
 
     if current_user.role.name in ['Admin', 'Analyst']:
-        # Apply filter if present in URL
         tx_query = Transaction.query
         if filter_type:
             tx_query = tx_query.filter_by(type=filter_type)
         
         transactions = tx_query.order_by(Transaction.date.desc()).all()
 
-        # Generate Category Trends
         category_insights = db.session.query(
             Transaction.category, func.sum(Transaction.amount)
         ).group_by(Transaction.category).all()
@@ -127,9 +122,29 @@ def add_transaction():
         db.session.add(new_tx)
         db.session.commit()
         flash("Transaction added!")
-    except Exception as e:
+    except Exception:
         db.session.rollback()
         flash("Error: Invalid Input")
+    return redirect(url_for('dashboard'))
+
+# FIX: Added the missing edit_transaction route to solve BuildError
+@app.route('/edit_transaction/<int:id>', methods=['POST'])
+@login_required
+@admin_required
+def edit_transaction(id):
+    tx = Transaction.query.get_or_404(id)
+    try:
+        tx.amount = float(request.form.get('amount'))
+        tx.type = request.form.get('type')
+        tx.category = request.form.get('category')
+        tx.description = request.form.get('description')
+        
+        db.session.commit()
+        flash("Transaction updated successfully!")
+    except Exception:
+        db.session.rollback()
+        flash("Error: Could not update record.")
+        
     return redirect(url_for('dashboard'))
 
 @app.route('/delete_transaction/<int:id>')
@@ -142,7 +157,7 @@ def delete_transaction(id):
     flash("Record deleted.")
     return redirect(url_for('dashboard'))
 
-# --- USER MANAGEMENT (Admin Only) ---
+# --- USER MANAGEMENT ---
 
 @app.route('/admin/users')
 @login_required
