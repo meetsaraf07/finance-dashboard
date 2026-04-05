@@ -1,35 +1,32 @@
-from flask import Flask, render_template
-from models import db, Role, User, Transaction
+from flask import Flask, render_template, request, redirect, url_for, flash
 from flask_login import LoginManager, login_user, logout_user, login_required, current_user
-from flask import request, redirect, url_resolve, flash
+from models import db, User, Role, Transaction
 from werkzeug.security import check_password_hash
-
-# ... existing code ...
-
 
 app = Flask(__name__)
 
+# 1. Configuration
+app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///finance.db'
+app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+app.config['SECRET_KEY'] = 'dev-skill-check-2026'
 
-#login manager setup
+# 2. Initialize Extensions
+db.init_app(app)
 login_manager = LoginManager()
 login_manager.init_app(app)
-login_manager.login_view = 'login' # Where to redirect if not logged in
+login_manager.login_view = 'login'
 
 @login_manager.user_loader
 def load_user(user_id):
     return User.query.get(int(user_id))
 
-# Database Configuration
-app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///finance.db'
-app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
-app.config['SECRET_KEY'] = 'dev-skill-check-2026'
-
-# Initialize the app with the extension
-db.init_app(app)
-
+# 3. Routes
 @app.route('/')
 def index():
-    return "<h1>Finance Dashboard Backend is Running</h1>"
+    # If already logged in, go to dashboard, else login
+    if current_user.is_authenticated:
+        return redirect(url_for('dashboard'))
+    return redirect(url_for('login'))
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
@@ -49,7 +46,6 @@ def login():
 @app.route('/dashboard')
 @login_required
 def dashboard():
-    # Only logged-in users reach here
     return render_template('index.html', user=current_user)
 
 @app.route('/logout')
