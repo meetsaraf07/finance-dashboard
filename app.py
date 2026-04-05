@@ -1,7 +1,15 @@
 from flask import Flask, render_template
+from models import db, Role, User, Transaction
 
 app = Flask(__name__)
-app.config['SECRET_KEY'] = 'dev-key-123' # Required for sessions later
+
+# Database Configuration
+app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///finance.db'
+app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+app.config['SECRET_KEY'] = 'dev-skill-check-2026'
+
+# Initialize the app with the extension
+db.init_app(app)
 
 @app.route('/')
 def index():
