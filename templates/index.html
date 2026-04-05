@@ -10,6 +10,7 @@
         .card { border: none; border-radius: 12px; }
         .summary-card { transition: transform 0.2s; }
         .summary-card:hover { transform: translateY(-5px); }
+        .table-responsive { min-height: 300px; }
     </style>
 </head>
 <body class="bg-light">
@@ -74,13 +75,13 @@
 
         <div class="row">
             <div class="col-md-4 mb-4">
-                <div class="card p-4 shadow-sm">
-                    <h5 class="mb-3">Add Transaction</h5>
+                <div class="card p-4 shadow-sm border-0">
+                    <h5 class="mb-3 fw-bold">Add Transaction</h5>
                     <form action="{{ url_for('add_transaction') }}" method="POST">
                         <div class="mb-3">
                             <label class="form-label small fw-bold text-muted">Amount</label>
                             <div class="input-group">
-                                <span class="input-group-text">$</span>
+                                <span class="input-group-text bg-white">$</span>
                                 <input type="number" step="0.01" name="amount" class="form-control" placeholder="0.00" required>
                             </div>
                         </div>
@@ -99,16 +100,16 @@
                             <label class="form-label small fw-bold text-muted">Notes (Optional)</label>
                             <textarea name="description" class="form-control" rows="2"></textarea>
                         </div>
-                        <button type="submit" class="btn btn-dark w-100 py-2">Save Record</button>
+                        <button type="submit" class="btn btn-dark w-100 py-2 fw-bold">Save Transaction</button>
                     </form>
                 </div>
             </div>
 
             <div class="col-md-8">
-                <div class="card p-4 shadow-sm">
+                <div class="card p-4 shadow-sm border-0">
                     <div class="d-flex justify-content-between align-items-center mb-3">
-                        <h5 class="mb-0">Recent Activity</h5>
-                        <a href="{{ url_for('dashboard') }}" class="btn btn-sm btn-light border">
+                        <h5 class="mb-0 fw-bold">Recent Activity</h5>
+                        <a href="{{ url_for('dashboard') }}" class="btn btn-sm btn-outline-dark">
                             <i class="bi bi-arrow-clockwise me-1"></i>Refresh
                         </a>
                     </div>
@@ -125,7 +126,7 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                {% for tx in user.transactions|reverse %}
+                                {% for tx in transactions %}
                                 <tr>
                                     <td class="text-muted small">{{ tx.date.strftime('%b %d, %Y') }}</td>
                                     <td class="fw-bold">{{ tx.category }}</td>

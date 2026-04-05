@@ -61,11 +61,17 @@ def dashboard():
     
     net_balance = total_income - total_expense
 
+    # Table Logic: Explicitly fetch transactions for THIS user
+    # We sort by date descending so the newest appear first
+    transactions = Transaction.query.filter_by(user_id=current_user.id).order_by(Transaction.date.desc()).all()
+
     return render_template('index.html', 
                            user=current_user, 
                            income=total_income, 
                            expense=total_expense, 
-                           balance=net_balance)
+                           balance=net_balance,
+                           transactions=transactions)
+
 
 @app.route('/logout')
 @login_required
