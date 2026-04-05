@@ -4,6 +4,17 @@ from models import db, User, Role, Transaction
 from werkzeug.security import check_password_hash
 from datetime import datetime
 from sqlalchemy import func
+from functools import wraps
+
+def admin_required(f):
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        # We check the role name associated with the user's role_id
+        if current_user.role.name != 'Admin':
+            flash("Access Denied: Admins only.")
+            return redirect(url_for('dashboard'))
+        return f(*args, **kwargs)
+    return decorated_function
 
 app = Flask(__name__)
 
@@ -114,6 +125,7 @@ def add_transaction():
 
 @app.route('/delete_transaction/<int:id>')
 @login_required
+@admin_required
 def delete_transaction(id):
     tx = Transaction.query.get_or_404(id)
     

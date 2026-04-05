@@ -5,12 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
-    <title>Finance Dashboard - Admin</title>
+    <title>Finance Dashboard - {{ user.role.name }}</title>
     <style>
         .card { border: none; border-radius: 12px; }
         .summary-card { transition: transform 0.2s; }
         .summary-card:hover { transform: translateY(-5px); }
         .table-responsive { min-height: 300px; }
+        .role-badge { font-size: 0.75rem; vertical-align: middle; }
     </style>
 </head>
 <body class="bg-light">
@@ -19,7 +20,10 @@
         <div class="container">
             <span class="navbar-brand fw-bold"><i class="bi bi-wallet2 me-2"></i>Finance Dashboard</span>
             <div class="d-flex text-white align-items-center">
-                <span class="me-3 small">Logged in as: <strong>{{ user.username }}</strong></span>
+                <span class="me-3 small">
+                    <strong>{{ user.username }}</strong> 
+                    <span class="badge bg-secondary ms-1 role-badge">{{ user.role.name }}</span>
+                </span>
                 <a href="{{ url_for('logout') }}" class="btn btn-outline-danger btn-sm">Logout</a>
             </div>
         </div>
@@ -77,6 +81,8 @@
             <div class="col-md-4 mb-4">
                 <div class="card p-4 shadow-sm border-0">
                     <h5 class="mb-3 fw-bold">Add Transaction</h5>
+                    
+                    {% if user.role.name in ['Admin', 'Analyst'] %}
                     <form action="{{ url_for('add_transaction') }}" method="POST">
                         <div class="mb-3">
                             <label class="form-label small fw-bold text-muted">Amount</label>
@@ -102,6 +108,12 @@
                         </div>
                         <button type="submit" class="btn btn-dark w-100 py-2 fw-bold">Save Transaction</button>
                     </form>
+                    {% else %}
+                    <div class="text-center py-4">
+                        <i class="bi bi-lock-fill h1 text-muted"></i>
+                        <p class="text-muted mt-2">Your role (Viewer) does not have permission to add records.</p>
+                    </div>
+                    {% endif %}
                 </div>
             </div>
 
@@ -137,18 +149,22 @@
                                         </span>
                                     </td>
                                     <td class="text-end">
+                                        {% if user.role.name == 'Admin' %}
                                         <a href="{{ url_for('delete_transaction', id=tx.id) }}" 
                                            class="btn btn-sm text-danger" 
                                            onclick="return confirm('Permanently delete this record?')">
                                            <i class="bi bi-trash"></i>
                                         </a>
+                                        {% else %}
+                                        <i class="bi bi-shield-lock text-muted" title="Admin only action"></i>
+                                        {% endif %}
                                     </td>
                                 </tr>
                                 {% else %}
                                 <tr>
                                     <td colspan="5" class="text-center py-5 text-muted">
                                         <i class="bi bi-inbox h1 d-block mb-2"></i>
-                                        No transactions found. Add your first entry to see it here.
+                                        No transactions found.
                                     </td>
                                 </tr>
                                 {% endfor %}
