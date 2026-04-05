@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
-    <title>Finance Dashboard - {{ user.role.name }}</title>
+    <title>Finance Dashboard - {{ user.role.name if user.role else 'User' }}</title>
     <style>
         .card { border: none; border-radius: 12px; }
         .summary-card { transition: transform 0.2s; }
@@ -22,7 +22,9 @@
             <div class="d-flex text-white align-items-center">
                 <span class="me-3 small">
                     <strong>{{ user.username }}</strong> 
-                    <span class="badge bg-secondary ms-1 role-badge">{{ user.role.name }}</span>
+                    {% if user.role %}
+                        <span class="badge bg-secondary ms-1 role-badge">{{ user.role.name }}</span>
+                    {% endif %}
                 </span>
                 <a href="{{ url_for('logout') }}" class="btn btn-outline-danger btn-sm">Logout</a>
             </div>
@@ -92,7 +94,7 @@
                             </div>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label small fw-bold text-muted">Transaction Type</label>
+                            <label class="form-label small fw-bold text-muted">Type</label>
                             <select name="type" class="form-select">
                                 <option value="Income">Income</option>
                                 <option value="Expense">Expense</option>
@@ -100,10 +102,10 @@
                         </div>
                         <div class="mb-3">
                             <label class="form-label small fw-bold text-muted">Category</label>
-                            <input type="text" name="category" class="form-control" placeholder="e.g. Salary, Rent, Food" required>
+                            <input type="text" name="category" class="form-control" placeholder="e.g. Salary, Rent" required>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label small fw-bold text-muted">Notes (Optional)</label>
+                            <label class="form-label small fw-bold text-muted">Notes</label>
                             <textarea name="description" class="form-control" rows="2"></textarea>
                         </div>
                         <button type="submit" class="btn btn-dark w-100 py-2 fw-bold">Save Transaction</button>
@@ -111,7 +113,7 @@
                     {% else %}
                     <div class="text-center py-4">
                         <i class="bi bi-lock-fill h1 text-muted"></i>
-                        <p class="text-muted mt-2">Your role (Viewer) does not have permission to add records.</p>
+                        <p class="text-muted mt-2 small">Your role (Viewer) does not have permission to add records.</p>
                     </div>
                     {% endif %}
                 </div>
