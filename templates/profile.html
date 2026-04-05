@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    <title>My Profile - Finance Dashboard</title>
+    <style>
+        .profile-card { max-width: 450px; border: none; border-radius: 15px; }
+        .avatar-circle {
+            width: 80px; height: 80px; background-color: #343a40;
+            color: white; border-radius: 50%; display: flex;
+            align-items: center; justify-content: center; font-size: 2rem;
+            margin: 0 auto 1.5rem;
+        }
+    </style>
+</head>
+<body class="bg-light">
+
+    <nav class="navbar navbar-dark bg-dark mb-4 shadow-sm">
+        <div class="container">
+            <a href="{{ url_for('dashboard') }}" class="navbar-brand fw-bold">
+                <i class="bi bi-arrow-left me-2"></i>Back to Dashboard
+            </a>
+        </div>
+    </nav>
+
+    <div class="container mt-5">
+        {% with messages = get_flashed_messages() %}
+          {% if messages %}
+            {% for message in messages %}
+              <div class="alert alert-info alert-dismissible fade show shadow-sm mx-auto mb-4" style="max-width: 450px;" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+              </div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
+        <div class="card profile-card shadow-sm mx-auto p-4">
+            <div class="card-body text-center">
+                <div class="avatar-circle shadow-sm">
+                    {{ user.username[0] | upper }}
+                </div>
+                <h4 class="fw-bold mb-1">{{ user.username }}</h4>
+                <p class="badge bg-secondary mb-4">{{ user.role.name }}</p>
+                
+                <hr>
+
+                <h5 class="text-start mb-3 fw-bold small text-uppercase text-muted">Security Settings</h5>
+                
+                <form action="{{ url_for('profile') }}" method="POST" id="passwordForm">
+                    <div class="text-start mb-3">
+                        <label class="form-label small fw-bold">New Password</label>
+                        <input type="password" name="password" id="new_password" 
+                               class="form-control" placeholder="Enter new password" required>
+                    </div>
+                    <div class="text-start mb-4">
+                        <label class="form-label small fw-bold">Confirm New Password</label>
+                        <input type="password" id="confirm_password" 
+                               class="form-control" placeholder="Repeat new password" required>
+                        <div id="passwordError" class="text-danger small mt-1 d-none">
+                            Passwords do not match!
+                        </div>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-dark w-100 py-2 fw-bold">
+                        Update Security Credentials
+                    </button>
+                </form>
+            </div>
+        </div>
+        
+        <p class="text-center mt-4 small text-muted">
+            Last active: {{ now.strftime('%Y-%m-%d %H:%M') if now else 'Today' }}
+        </p>
+    </div>
+
+    <script>
+        const form = document.getElementById('passwordForm');
+        const pass = document.getElementById('new_password');
+        const confirmPass = document.getElementById('confirm_password');
+        const errorMsg = document.getElementById('passwordError');
+
+        form.addEventListener('submit', function(e) {
+            if (pass.value !== confirmPass.value) {
+                e.preventDefault(); // Stop form submission
+                errorMsg.classList.remove('d-none');
+                confirmPass.classList.add('is-invalid');
+            } else {
+                errorMsg.classList.add('d-none');
+                confirmPass.classList.remove('is-invalid');
+            }
+        });
+
+        // Clear error when user starts typing again
+        confirmPass.addEventListener('input', () => {
+            errorMsg.classList.add('d-none');
+            confirmPass.classList.remove('is-invalid');
+        });
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
