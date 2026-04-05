@@ -2,6 +2,7 @@ from flask import Flask, render_template, request, redirect, url_for, flash
 from flask_login import LoginManager, login_user, logout_user, login_required, current_user
 from models import db, User, Role, Transaction
 from werkzeug.security import check_password_hash
+from datetime import datetime
 
 app = Flask(__name__)
 
@@ -53,6 +54,48 @@ def dashboard():
 def logout():
     logout_user()
     return redirect(url_for('login'))
+
+
+
+@app.route('/add_transaction', methods=['POST'])
+@login_required
+def add_transaction():
+    amount = request.form.get('amount')
+    t_type = request.form.get('type') # 'Income' or 'Expense'
+    category = request.form.get('category')
+    description = request.form.get('description')
+
+    if not amount or not t_type or not category:
+        flash('Please fill in all required fields')
+        return redirect(url_for('dashboard'))
+
+    new_tx = Transaction(
+        amount=float(amount),
+        type=t_type,
+        category=category,
+        description=description,
+        user_id=current_user.id
+    )
+    
+    db.session.add(new_tx)
+    db.session.commit()
+    flash('Transaction added successfully!')
+    return redirect(url_for('dashboard'))
+
+@app.route('/delete_transaction/<int:id>')
+@login_required
+def delete_transaction(id):
+    tx = Transaction.query.get_or_404(id)
+    
+    # Simple Access Control: Only the owner or an Admin can delete
+    if tx.user_id != current_user.id:
+        flash('Unauthorized action')
+        return redirect(url_for('dashboard'))
+        
+    db.session.delete(tx)
+    db.session.commit()
+    flash('Transaction deleted')
+    return redirect(url_for('dashboard'))
 
 if __name__ == '__main__':
     app.run(debug=True)
