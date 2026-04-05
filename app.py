@@ -147,6 +147,26 @@ def manage_users():
     all_roles = Role.query.all()
     return render_template('manage_users.html', users=all_users, roles=all_roles)
 
+@app.route('/admin/add_user', methods=['POST'])
+@login_required
+@admin_required
+def admin_add_user():
+    username = request.form.get('username')
+    password = request.form.get('password')
+    role_id = request.form.get('role_id')
+
+    if User.query.filter_by(username=username).first():
+        flash("Username already exists!")
+        return redirect(url_for('manage_users'))
+
+    new_user = User(username=username, role_id=role_id)
+    new_user.set_password(password) # Encrypts the credential
+    
+    db.session.add(new_user)
+    db.session.commit()
+    flash(f"User {username} created successfully.")
+    return redirect(url_for('manage_users'))
+
 @app.route('/admin/update_user/<int:id>', methods=['POST'])
 @login_required
 @admin_required
