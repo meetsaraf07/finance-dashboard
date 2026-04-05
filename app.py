@@ -3,6 +3,7 @@ from flask_login import LoginManager, login_user, logout_user, login_required, c
 from models import db, User, Role, Transaction
 from werkzeug.security import check_password_hash
 from datetime import datetime
+from sqlalchemy import func
 
 app = Flask(__name__)
 
@@ -44,10 +45,27 @@ def login():
         flash('Invalid username or password')
     return render_template('login.html')
 
+
+
 @app.route('/dashboard')
 @login_required
 def dashboard():
-    return render_template('index.html', user=current_user)
+    # Efficiently calculate totals in the database, not in Python
+    total_income = db.session.query(func.sum(Transaction.amount)).filter(
+        Transaction.user_id == current_user.id, Transaction.type == 'Income'
+    ).scalar() or 0
+    
+    total_expense = db.session.query(func.sum(Transaction.amount)).filter(
+        Transaction.user_id == current_user.id, Transaction.type == 'Expense'
+    ).scalar() or 0
+    
+    net_balance = total_income - total_expense
+
+    return render_template('index.html', 
+                           user=current_user, 
+                           income=total_income, 
+                           expense=total_expense, 
+                           balance=net_balance)
 
 @app.route('/logout')
 @login_required
@@ -60,26 +78,32 @@ def logout():
 @app.route('/add_transaction', methods=['POST'])
 @login_required
 def add_transaction():
-    amount = request.form.get('amount')
-    t_type = request.form.get('type') # 'Income' or 'Expense'
-    category = request.form.get('category')
-    description = request.form.get('description')
+    try:
+        amount = request.form.get('amount')
+        t_type = request.form.get('type')
+        category = request.form.get('category')
+        description = request.form.get('description')
 
-    if not amount or not t_type or not category:
-        flash('Please fill in all required fields')
-        return redirect(url_for('dashboard'))
+        # Backend Validation: Never trust frontend input
+        if not amount or float(amount) <= 0:
+            flash("Invalid amount")
+            return redirect(url_for('dashboard'))
 
-    new_tx = Transaction(
-        amount=float(amount),
-        type=t_type,
-        category=category,
-        description=description,
-        user_id=current_user.id
-    )
-    
-    db.session.add(new_tx)
-    db.session.commit()
-    flash('Transaction added successfully!')
+        new_tx = Transaction(
+            amount=float(amount),
+            type=t_type,
+            category=category,
+            description=description,
+            user_id=current_user.id  # CRITICAL: Must match logged in user
+        )
+        
+        db.session.add(new_tx)
+        db.session.commit() # Save to SQLite
+        flash('Transaction added successfully!')
+    except Exception as e:
+        db.session.rollback() # Undo if something crashes
+        flash(f'Error saving transaction: {str(e)}')
+        
     return redirect(url_for('dashboard'))
 
 @app.route('/delete_transaction/<int:id>')
