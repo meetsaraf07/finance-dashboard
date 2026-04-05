@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, redirect, url_for, flash
+from flask import Flask, get_flashed_messages, render_template, request, redirect, url_for, flash
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import LoginManager, login_user, logout_user, login_required, current_user
 from sqlalchemy import func
@@ -43,14 +43,26 @@ def index():
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
-        user = User.query.filter_by(username=request.form.get('username')).first()
-        if user and user.check_password(request.form.get('password')):
+        username = request.form.get('username')
+        password = request.form.get('password')
+        
+        user = User.query.filter_by(username=username).first()
+        
+        if user and user.check_password(password):
             if not user.is_active:
                 flash("Account is deactivated. Contact Admin.")
                 return redirect(url_for('login'))
+            
+            # SUCCESS: Clear any old messages before moving to dashboard
+            get_flashed_messages() 
             login_user(user)
+            flash(f"Welcome back, {username}!")
             return redirect(url_for('dashboard'))
-        flash('Invalid credentials')
+        
+        # FAILURE: Flash the error
+        flash('Invalid username or password.')
+        return redirect(url_for('login')) # This triggers the redirect to show the message
+        
     return render_template('login.html')
 
 @app.route('/logout')
@@ -111,20 +123,32 @@ def dashboard():
 @login_required
 @admin_required
 def add_transaction():
+    amount = request.form.get('amount')
+    category = request.form.get('category')
+    
+    # Basic Validation to prevent empty refreshes
+    if not amount or not category:
+        flash("Please fill in all required fields.")
+        return redirect(url_for('dashboard'))
+
     try:
         new_tx = Transaction(
-            amount=float(request.form.get('amount')),
+            amount=float(amount),
             type=request.form.get('type'),
-            category=request.form.get('category'),
+            category=category,
             description=request.form.get('description'),
             user_id=current_user.id
         )
         db.session.add(new_tx)
         db.session.commit()
-        flash("Transaction added!")
+        flash("Transaction recorded successfully!")
+    except ValueError:
+        db.session.rollback()
+        flash("Invalid amount format. Please use numbers.")
     except Exception:
         db.session.rollback()
-        flash("Error: Invalid Input")
+        flash("An error occurred while saving the record.")
+        
     return redirect(url_for('dashboard'))
 
 # FIX: Added the missing edit_transaction route to solve BuildError
