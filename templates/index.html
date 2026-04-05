@@ -8,10 +8,11 @@
     <title>Finance Dashboard - {{ user.role.name if user.role else 'User' }}</title>
     <style>
         .card { border: none; border-radius: 12px; }
-        .summary-card { transition: transform 0.2s; }
+        .summary-card { transition: transform 0.2s; cursor: default; }
         .summary-card:hover { transform: translateY(-5px); }
-        .table-responsive { min-height: 300px; }
         .role-badge { font-size: 0.75rem; vertical-align: middle; }
+        .extra-small { font-size: 0.75rem; }
+        .progress { background-color: #343a40; }
     </style>
 </head>
 <body class="bg-light">
@@ -24,10 +25,10 @@
                     <strong>{{ user.username }}</strong> 
                     <span class="badge bg-secondary ms-1 role-badge">{{ user.role.name }}</span>
                 </span>
-                <div class="btn-group">
+                <div class="btn-group shadow-sm">
                     <a href="{{ url_for('profile') }}" class="btn btn-outline-light btn-sm"><i class="bi bi-person-circle"></i> Profile</a>
                     {% if user.role.name == 'Admin' %}
-                        <a href="{{ url_for('manage_users') }}" class="btn btn-outline-light btn-sm">Manage Users</a>
+                        <a href="{{ url_for('manage_users') }}" class="btn btn-outline-light btn-sm">Users</a>
                     {% endif %}
                     <a href="{{ url_for('logout') }}" class="btn btn-outline-danger btn-sm">Logout</a>
                 </div>
@@ -39,7 +40,7 @@
         {% with messages = get_flashed_messages() %}
           {% if messages %}
             {% for message in messages %}
-              <div class="alert alert-info alert-dismissible fade show shadow-sm" role="alert">
+              <div class="alert alert-info alert-dismissible fade show shadow-sm small" role="alert">
                 {{ message }}
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
               </div>
@@ -47,7 +48,7 @@
           {% endif %}
         {% endwith %}
 
-        <div class="row mb-4">
+        <div class="row mb-4 text-center">
             <div class="col-md-4 mb-3"><div class="card summary-card bg-success text-white shadow-sm p-3"><span>Total Income</span><h2 class="mb-0">${{ "%.2f"|format(income) }}</h2></div></div>
             <div class="col-md-4 mb-3"><div class="card summary-card bg-danger text-white shadow-sm p-3"><span>Total Expenses</span><h2 class="mb-0">${{ "%.2f"|format(expense) }}</h2></div></div>
             <div class="col-md-4 mb-3"><div class="card summary-card bg-primary text-white shadow-sm p-3"><span>Net Balance</span><h2 class="mb-0">${{ "%.2f"|format(balance) }}</h2></div></div>
@@ -56,43 +57,59 @@
         <div class="row">
             <div class="col-md-4 mb-4">
                 {% if user.role.name == 'Admin' %}
-                <div class="card p-4 shadow-sm border-0">
-                    <h5 class="fw-bold mb-3">Add Transaction</h5>
+                <div class="card p-4 shadow-sm border-0 mb-4">
+                    <h5 class="fw-bold mb-3 small text-uppercase text-muted">Add Transaction</h5>
                     <form action="{{ url_for('add_transaction') }}" method="POST">
                         <div class="mb-2">
-                            <label class="small fw-bold text-muted">Amount</label>
-                            <input type="number" step="0.01" name="amount" class="form-control" placeholder="0.00" required>
+                            <input type="number" step="0.01" name="amount" class="form-control" placeholder="Amount (0.00)" required>
                         </div>
                         <div class="mb-2">
-                            <label class="small fw-bold text-muted">Type</label>
                             <select name="type" class="form-select">
                                 <option value="Income">Income</option>
                                 <option value="Expense">Expense</option>
                             </select>
                         </div>
                         <div class="mb-2">
-                            <label class="small fw-bold text-muted">Category</label>
-                            <input type="text" name="category" class="form-control" placeholder="e.g. Rent, Salary" required>
+                            <input type="text" name="category" class="form-control" placeholder="Category (Rent, Food...)" required>
                         </div>
                         <div class="mb-3">
-                            <label class="small fw-bold text-muted">Notes / Description</label>
-                            <textarea name="description" class="form-control" rows="2" placeholder="Optional details..."></textarea>
+                            <textarea name="description" class="form-control" rows="2" placeholder="Description (Optional)"></textarea>
                         </div>
                         <button type="submit" class="btn btn-dark w-100 fw-bold">Save Record</button>
                     </form>
                 </div>
-                {% elif user.role.name == 'Analyst' %}
+                {% endif %}
+
+                {% if user.role.name in ['Admin', 'Analyst'] %}
                 <div class="card p-4 shadow-sm border-0 bg-dark text-white">
-                    <h5 class="fw-bold mb-3">Spending Insights</h5>
+                    <h5 class="fw-bold mb-4 small text-uppercase text-info">Business Insights</h5>
+                    
+                    <h6 class="extra-small fw-bold text-muted mb-2">BY CATEGORY</h6>
                     {% for cat, total in category_insights %}
-                    <div class="d-flex justify-content-between border-bottom border-secondary py-2">
+                    <div class="d-flex justify-content-between mb-2 small">
                         <span>{{ cat }}</span><strong>${{ "%.2f"|format(total) }}</strong>
+                    </div>
+                    {% endfor %}
+
+                    <hr class="border-secondary my-4">
+
+                    <h6 class="extra-small fw-bold text-muted mb-3">MONTHLY EXPENSE TRENDS</h6>
+                    {% for month, total in monthly_trends %}
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between extra-small mb-1">
+                            <span>{{ month }}</span>
+                            <span>${{ "%.0f"|format(total) }}</span>
+                        </div>
+                        <div class="progress" style="height: 6px;">
+                            <div class="progress-bar bg-info" role="progressbar" style="width: 65%;"></div>
+                        </div>
                     </div>
                     {% endfor %}
                 </div>
                 {% else %}
-                <div class="card p-4 shadow-sm border-0 text-center py-5">
-                    <i class="bi bi-eye text-muted h1"></i><p class="text-muted">Viewer Mode: Global Access Only</p>
+                <div class="card p-5 shadow-sm border-0 text-center">
+                    <i class="bi bi-eye text-muted display-4"></i>
+                    <p class="text-muted mt-3">Viewer access active.<br><span class="small">Contact Admin for detailed logs.</span></p>
                 </div>
                 {% endif %}
             </div>
@@ -100,41 +117,52 @@
             <div class="col-md-8">
                 {% if user.role.name in ['Admin', 'Analyst'] %}
                 <div class="card p-4 shadow-sm border-0">
-                    <div class="d-flex justify-content-between align-items-center mb-3">
-                        <h5 class="mb-0 fw-bold">Recent Activity</h5>
+                    <div class="d-md-flex justify-content-between align-items-center mb-4">
+                        <h5 class="fw-bold mb-2 mb-md-0">Activity Log</h5>
+                        
                         <div class="btn-group btn-group-sm">
                             <a href="{{ url_for('dashboard') }}" class="btn btn-outline-dark">All</a>
                             <a href="{{ url_for('dashboard', type='Income') }}" class="btn btn-outline-success">Incomes</a>
                             <a href="{{ url_for('dashboard', type='Expense') }}" class="btn btn-outline-danger">Expenses</a>
                         </div>
                     </div>
+
+                    <form class="row g-2 mb-4 p-3 bg-light rounded shadow-sm border">
+                        <div class="col-md-4">
+                            <label class="extra-small fw-bold text-muted d-block">From Date</label>
+                            <input type="date" name="start_date" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="extra-small fw-bold text-muted d-block">To Date</label>
+                            <input type="date" name="end_date" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-4 d-flex align-items-end">
+                            <button type="submit" class="btn btn-sm btn-primary w-100 fw-bold">Filter Range</button>
+                        </div>
+                    </form>
                     
                     <div class="table-responsive">
                         <table class="table table-hover align-middle">
-                            <thead class="table-light"><tr class="small"><th>Date</th><th>Category</th><th>Amount</th><th class="text-end">Actions</th></tr></thead>
+                            <thead class="table-light"><tr class="extra-small text-uppercase"><th>Date</th><th>Entry</th><th>Amount</th><th class="text-end">Actions</th></tr></thead>
                             <tbody>
                                 {% for tx in transactions %}
                                 <tr>
-                                    <td class="text-muted small">{{ tx.date.strftime('%b %d') }}</td>
+                                    <td class="text-muted extra-small">{{ tx.date.strftime('%b %d') }}</td>
                                     <td>
-                                        <strong>{{ tx.category }}</strong>
+                                        <div class="fw-bold">{{ tx.category }}</div>
                                         {% if tx.description %}
-                                            <div class="text-muted extra-small" style="font-size: 0.7rem;">{{ tx.description }}</div>
+                                            <div class="text-muted extra-small">{{ tx.description }}</div>
                                         {% endif %}
                                     </td>
-                                    <td class="{{ 'text-success' if tx.type == 'Income' else 'text-danger' }}">
-                                        ${{ "%.2f"|format(tx.amount) }}
+                                    <td class="{{ 'text-success' if tx.type == 'Income' else 'text-danger' }} fw-bold">
+                                        {{ '+' if tx.type == 'Income' else '-' }}${{ "%.2f"|format(tx.amount) }}
                                     </td>
                                     <td class="text-end">
                                         {% if user.role.name == 'Admin' %}
-                                        <button class="btn btn-sm text-primary" data-bs-toggle="modal" data-bs-target="#editModal{{tx.id}}">
-                                            <i class="bi bi-pencil-square"></i>
-                                        </button>
-                                        <a href="{{ url_for('delete_transaction', id=tx.id) }}" class="btn btn-sm text-danger" onclick="return confirm('Delete this record?')">
-                                            <i class="bi bi-trash"></i>
-                                        </a>
+                                        <button class="btn btn-sm text-primary" data-bs-toggle="modal" data-bs-target="#editModal{{tx.id}}"><i class="bi bi-pencil-square"></i></button>
+                                        <a href="{{ url_for('delete_transaction', id=tx.id) }}" class="btn btn-sm text-danger" onclick="return confirm('Delete record?')"><i class="bi bi-trash"></i></a>
                                         {% else %}
-                                        <i class="bi bi-shield-lock text-muted" title="Read Only"></i>
+                                        <i class="bi bi-shield-lock text-muted" title="View Only"></i>
                                         {% endif %}
                                     </td>
                                 </tr>
@@ -142,6 +170,12 @@
                             </tbody>
                         </table>
                     </div>
+                </div>
+                {% else %}
+                <div class="alert alert-secondary border-0 p-4 text-center">
+                    <i class="bi bi-lock-fill h4 d-block mb-2"></i>
+                    <h6 class="fw-bold">Activity Logs Restricted</h6>
+                    <p class="small text-muted mb-0">Detailed logs and range filtering are only available for Analysts and Admins.</p>
                 </div>
                 {% endif %}
             </div>
@@ -153,16 +187,10 @@
         <div class="modal fade" id="editModal{{tx.id}}" tabindex="-1" aria-hidden="true">
             <div class="modal-dialog modal-dialog-centered">
                 <div class="modal-content">
-                    <div class="modal-header">
-                        <h5 class="modal-title">Edit Transaction</h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                    </div>
+                    <div class="modal-header"><h5 class="modal-title fw-bold">Edit Record</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
                     <form action="{{ url_for('edit_transaction', id=tx.id) }}" method="POST">
                         <div class="modal-body">
-                            <div class="mb-3">
-                                <label class="small fw-bold">Amount</label>
-                                <input type="number" step="0.01" name="amount" value="{{ tx.amount }}" class="form-control" required>
-                            </div>
+                            <div class="mb-3"><label class="small fw-bold">Amount</label><input type="number" step="0.01" name="amount" value="{{ tx.amount }}" class="form-control" required></div>
                             <div class="mb-3">
                                 <label class="small fw-bold">Type</label>
                                 <select name="type" class="form-select">
@@ -170,19 +198,10 @@
                                     <option value="Expense" {{ 'selected' if tx.type == 'Expense' }}>Expense</option>
                                 </select>
                             </div>
-                            <div class="mb-3">
-                                <label class="small fw-bold">Category</label>
-                                <input type="text" name="category" value="{{ tx.category }}" class="form-control" required>
-                            </div>
-                            <div class="mb-3">
-                                <label class="small fw-bold text-muted">Notes / Description</label>
-                                <textarea name="description" class="form-control" rows="2">{{ tx.description }}</textarea>
-                            </div>
+                            <div class="mb-3"><label class="small fw-bold">Category</label><input type="text" name="category" value="{{ tx.category }}" class="form-control" required></div>
+                            <div class="mb-3"><label class="small fw-bold">Description</label><textarea name="description" class="form-control" rows="2">{{ tx.description }}</textarea></div>
                         </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                            <button type="submit" class="btn btn-primary">Save Changes</button>
-                        </div>
+                        <div class="modal-footer"><button type="submit" class="btn btn-primary fw-bold">Update Record</button></div>
                     </form>
                 </div>
             </div>

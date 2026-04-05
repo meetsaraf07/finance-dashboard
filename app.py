@@ -4,6 +4,7 @@ from flask_login import LoginManager, login_user, logout_user, login_required, c
 from sqlalchemy import func
 from models import db, User, Role, Transaction
 from functools import wraps
+from datetime import datetime, timedelta
 
 app = Flask(__name__)
 
@@ -89,33 +90,51 @@ def profile():
 @app.route('/dashboard')
 @login_required
 def dashboard():
+    # --- 1. Date & Type Filtering ---
     filter_type = request.args.get('type')
+    start_date = request.args.get('start_date')
+    end_date = request.args.get('end_date')
     
-    income = db.session.query(func.sum(Transaction.amount)).filter_by(type='Income').scalar() or 0
-    expense = db.session.query(func.sum(Transaction.amount)).filter_by(type='Expense').scalar() or 0
-    balance = income - expense
+    tx_query = Transaction.query
+    
+    if filter_type:
+        tx_query = tx_query.filter_by(type=filter_type)
+    
+    if start_date and end_date:
+        # Convert string dates from HTML input to Python datetime objects
+        s_dt = datetime.strptime(start_date, '%Y-%m-%d')
+        e_dt = datetime.strptime(end_date, '%Y-%m-%d') + timedelta(days=1)
+        tx_query = tx_query.filter(Transaction.date >= s_dt, Transaction.date < e_dt)
 
-    transactions = []
-    category_insights = []
-
+    # --- 2. Calculate Analytics (Filtered) ---
+    # We use the filtered query for the cards so the user sees totals for the selected period
+    income = db.session.query(func.sum(Transaction.amount)).filter(Transaction.id.in_([t.id for t in tx_query.all()]), Transaction.type == 'Income').scalar() or 0
+    expense = db.session.query(func.sum(Transaction.amount)).filter(Transaction.id.in_([t.id for t in tx_query.all()]), Transaction.type == 'Expense').scalar() or 0
+    
+    # --- 3. Monthly Trends (SQL Logic) ---
+    # This groups totals by Month (e.g., "2026-03")
+    monthly_trends = []
     if current_user.role.name in ['Admin', 'Analyst']:
-        tx_query = Transaction.query
-        if filter_type:
-            tx_query = tx_query.filter_by(type=filter_type)
-        
-        transactions = tx_query.order_by(Transaction.date.desc()).all()
+        monthly_trends = db.session.query(
+            func.strftime('%Y-%m', Transaction.date).label('month'),
+            func.sum(Transaction.amount)
+        ).filter(Transaction.type == 'Expense').group_by('month').order_by('month').all()
 
-        category_insights = db.session.query(
-            Transaction.category, func.sum(Transaction.amount)
-        ).group_by(Transaction.category).all()
+    transactions = tx_query.order_by(Transaction.date.desc()).all()
+    
+    # Category Insights
+    category_insights = db.session.query(
+        Transaction.category, func.sum(Transaction.amount)
+    ).filter(Transaction.id.in_([t.id for t in transactions])).group_by(Transaction.category).all()
 
     return render_template('index.html', 
                            user=current_user, 
                            income=income, 
                            expense=expense, 
-                           balance=balance,
-                           transactions=transactions,
-                           category_insights=category_insights)
+                           balance=income-expense,
+                           transactions=transactions, 
+                           category_insights=category_insights,
+                           monthly_trends=monthly_trends)
 
 # --- TRANSACTION CRUD (Admin Only) ---
 
