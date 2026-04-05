@@ -139,5 +139,32 @@ def delete_transaction(id):
     flash('Transaction deleted')
     return redirect(url_for('dashboard'))
 
+@app.route('/admin/users')
+@login_required
+@admin_required
+def manage_users():
+    all_users = User.query.all()
+    all_roles = Role.query.all()
+    return render_template('manage_users.html', users=all_users, roles=all_roles)
+
+@app.route('/admin/update_user/<int:id>', methods=['POST'])
+@login_required
+@admin_required
+def update_user(id):
+    user_to_edit = User.query.get_or_404(id)
+    new_role_id = request.form.get('role_id')
+    new_status = request.form.get('is_active') == 'true'
+
+    # Prevent Admin from deactivating themselves
+    if user_to_edit.id == current_user.id:
+        flash("You cannot modify your own administrative status.")
+        return redirect(url_for('manage_users'))
+
+    user_to_edit.role_id = new_role_id
+    user_to_edit.is_active = new_status
+    db.session.commit()
+    flash(f"User {user_to_edit.username} updated successfully.")
+    return redirect(url_for('manage_users'))
+
 if __name__ == '__main__':
     app.run(debug=True)

@@ -26,6 +26,9 @@
                         <span class="badge bg-secondary ms-1 role-badge">{{ user.role.name }}</span>
                     {% endif %}
                 </span>
+                {% if user.role.name == 'Admin' %}
+                    <a href="{{ url_for('manage_users') }}" class="btn btn-outline-light btn-sm me-2">Manage Users</a>
+                {% endif %}
                 <a href="{{ url_for('logout') }}" class="btn btn-outline-danger btn-sm">Logout</a>
             </div>
         </div>
