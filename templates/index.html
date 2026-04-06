@@ -13,8 +13,18 @@
         .role-badge { font-size: 0.75rem; vertical-align: middle; }
         .extra-small { font-size: 0.75rem; }
         .progress { background-color: #495057; border-radius: 4px; }
-        /* Chart container height */
         #chartContainer { height: 220px; position: relative; }
+        .table-report thead { background-color: #212529; color: white; }
+        
+        /* CSS FIX: Removes the up/down arrows (spinners) from the number input */
+        input::-webkit-outer-spin-button,
+        input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
     </style>
 </head>
 <body class="bg-light">
@@ -38,7 +48,7 @@
         </div>
     </nav>
 
-    <div class="container">
+    <div class="container pb-5">
         {% with messages = get_flashed_messages() %}
           {% if messages %}
             {% for message in messages %}
@@ -62,16 +72,29 @@
                 <div class="card p-4 shadow-sm border-0 mb-4">
                     <h5 class="fw-bold mb-3 small text-uppercase text-muted">Add Transaction</h5>
                     <form action="{{ url_for('add_transaction') }}" method="POST">
-                        <div class="mb-2"><input type="number" step="0.01" name="amount" class="form-control" placeholder="Amount (0.00)" required></div>
-                        <div class="mb-2">
+                        <div class="mb-3">
+                            <label class="extra-small fw-bold text-muted mb-1 d-block">AMOUNT</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-white border-end-0 text-muted">$</span>
+                                <input type="number" step="0.01" name="amount" class="form-control border-start-0" placeholder="0.00" required>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="extra-small fw-bold text-muted mb-1 d-block">TYPE</label>
                             <select name="type" class="form-select">
                                 <option value="Income">Income</option>
                                 <option value="Expense">Expense</option>
                             </select>
                         </div>
-                        <div class="mb-2"><input type="text" name="category" class="form-control" placeholder="Category" required></div>
-                        <div class="mb-3"><textarea name="description" class="form-control" rows="2" placeholder="Description"></textarea></div>
-                        <button type="submit" class="btn btn-dark w-100 fw-bold">Save Record</button>
+                        <div class="mb-3">
+                            <label class="extra-small fw-bold text-muted mb-1 d-block">CATEGORY</label>
+                            <input type="text" name="category" class="form-control" placeholder="e.g. Salary, Rent" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="extra-small fw-bold text-muted mb-1 d-block">DESCRIPTION</label>
+                            <textarea name="description" class="form-control" rows="2" placeholder="Optional notes..."></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-dark w-100 fw-bold py-2">Save Record</button>
                     </form>
                 </div>
                 {% endif %}
@@ -79,16 +102,13 @@
                 {% if user.role.name in ['Admin', 'Analyst'] %}
                 <div class="card p-4 shadow-sm border-0 bg-dark text-white">
                     <h5 class="fw-bold mb-4 small text-uppercase text-info">Visual Breakdown</h5>
-                    
                     <div id="chartContainer" class="mb-4">
                         <canvas id="mainPieChart"></canvas>
                     </div>
 
                     <h6 class="extra-small fw-bold text-white-50 mb-3">DATA POINTS</h6>
-                    
                     {% set total_val = 0 %}
                     {% for label, val in chart_data %}{% set total_val = total_val + val %}{% endfor %}
-
                     {% for label, val in chart_data %}
                     {% set per = (val / total_val * 100) if total_val > 0 else 0 %}
                     <div class="mb-3">
@@ -97,21 +117,8 @@
                             <span class="text-info fw-bold">${{ "%.2f"|format(val) }}</span>
                         </div>
                         <div class="progress" style="height: 6px;">
-                            <div class="progress-bar bg-info" role="progressbar" 
-                                 style="width: {{ per }}%;" 
-                                 aria-valuenow="{{ per }}" aria-valuemin="0" aria-valuemax="100">
-                            </div>
+                            <div class="progress-bar bg-info" role="progressbar" style="width: {{ per }}%;"></div>
                         </div>
-                    </div>
-                    {% endfor %}
-
-                    <hr class="border-secondary my-4">
-
-                    <h6 class="extra-small fw-bold text-white-50 mb-3">MONTHLY TRENDS</h6>
-                    {% for month, m_total in monthly_trends %}
-                    <div class="mb-2 small d-flex justify-content-between">
-                        <span class="text-white">{{ month }}</span>
-                        <span class="fw-bold text-info">${{ "%.0f"|format(m_total) }}</span>
                     </div>
                     {% endfor %}
                 </div>
@@ -149,7 +156,7 @@
                         </div>
                     </form>
                     
-                    <div class="table-responsive">
+                    <div class="table-responsive" style="max-height: 550px;">
                         <table class="table table-hover align-middle">
                             <thead class="table-light"><tr class="extra-small text-uppercase"><th>Date</th><th>Entry</th><th>Amount</th><th class="text-end">Actions</th></tr></thead>
                             <tbody>
@@ -178,6 +185,61 @@
                 {% endif %}
             </div>
         </div>
+
+        {% if user.role.name in ['Admin', 'Analyst'] %}
+        <div class="row mt-4">
+            <div class="col-12">
+                <div class="card p-4 shadow-sm border-0">
+                    <div class="d-md-flex justify-content-between align-items-center mb-4">
+                        <div>
+                            <h5 class="fw-bold mb-1">Financial Analysis Report</h5>
+                            <p class="text-muted small mb-0">Month-wise comparative summary</p>
+                        </div>
+                        <div class="btn-group btn-group-sm mt-3 mt-md-0 shadow-sm">
+                            <a href="{{ url_for('dashboard', range='FY') }}" class="btn btn-outline-secondary">Financial Year</a>
+                            <a href="{{ url_for('dashboard', range='Q') }}" class="btn btn-outline-secondary">Current Quarter</a>
+                            <a href="{{ url_for('dashboard') }}" class="btn btn-dark">Reset</a>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table table-report table-bordered text-center align-middle">
+                            <thead>
+                                <tr class="extra-small text-uppercase">
+                                    <th>Month</th>
+                                    <th>Total Income</th>
+                                    <th>Total Expense</th>
+                                    <th>Net Savings</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for month, inc, exp in report_data %}
+                                <tr>
+                                    <td class="fw-bold">{{ month }}</td>
+                                    <td class="text-success fw-bold">${{ "%.2f"|format(inc) }}</td>
+                                    <td class="text-danger fw-bold">${{ "%.2f"|format(exp) }}</td>
+                                    <td class="fw-bold {% if inc >= exp %}text-primary{% else %}text-danger{% endif %}">
+                                        ${{ "%.2f"|format(inc - exp) }}
+                                    </td>
+                                    <td>
+                                        {% if inc >= exp %}
+                                            <span class="badge bg-success-subtle text-success px-3">Surplus</span>
+                                        {% else %}
+                                            <span class="badge bg-danger-subtle text-danger px-3">Deficit</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% else %}
+                                <tr><td colspan="5" class="text-muted py-4">No report data available for the selected period.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
     </div>
 
     {% if user.role.name == 'Admin' %}
@@ -188,16 +250,22 @@
                     <div class="modal-header"><h5 class="modal-title fw-bold">Edit Record</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
                     <form action="{{ url_for('edit_transaction', id=tx.id) }}" method="POST">
                         <div class="modal-body text-start">
-                            <div class="mb-3"><label class="small fw-bold">Amount</label><input type="number" step="0.01" name="amount" value="{{ tx.amount }}" class="form-control" required></div>
                             <div class="mb-3">
-                                <label class="small fw-bold">Type</label>
+                                <label class="small fw-bold d-block mb-1">AMOUNT</label>
+                                <div class="input-group">
+                                    <span class="input-group-text">$</span>
+                                    <input type="number" step="0.01" name="amount" value="{{ tx.amount }}" class="form-control" required>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="small fw-bold d-block mb-1">TYPE</label>
                                 <select name="type" class="form-select">
                                     <option value="Income" {{ 'selected' if tx.type == 'Income' }}>Income</option>
                                     <option value="Expense" {{ 'selected' if tx.type == 'Expense' }}>Expense</option>
                                 </select>
                             </div>
-                            <div class="mb-3"><label class="small fw-bold">Category</label><input type="text" name="category" value="{{ tx.category }}" class="form-control" required></div>
-                            <div class="mb-3"><label class="small fw-bold">Description</label><textarea name="description" class="form-control" rows="2">{{ tx.description }}</textarea></div>
+                            <div class="mb-3"><label class="small fw-bold d-block mb-1">CATEGORY</label><input type="text" name="category" value="{{ tx.category }}" class="form-control" required></div>
+                            <div class="mb-3"><label class="small fw-bold d-block mb-1">DESCRIPTION</label><textarea name="description" class="form-control" rows="2">{{ tx.description }}</textarea></div>
                         </div>
                         <div class="modal-footer"><button type="submit" class="btn btn-primary fw-bold">Update</button></div>
                     </form>
@@ -210,14 +278,10 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>
         const chartCtx = document.getElementById('mainPieChart').getContext('2d');
-        
         const chartLabels = [{% for label, val in chart_data %}'{{ label }}',{% endfor %}];
         const chartValues = [{% for label, val in chart_data %}{{ val }},{% endfor %}];
         
-        // Dynamic Color Logic
         let colors = ['#0dcaf0', '#6610f2', '#fd7e14', '#20c997', '#ffc107', '#d63384'];
-        
-        // If it's the "All" view, specifically color Income Green and Expense Red
         if (chartLabels.includes('Income') && chartLabels.includes('Expense')) {
             colors = chartLabels.map(l => l === 'Income' ? '#198754' : '#dc3545');
         }

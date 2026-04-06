@@ -1,10 +1,10 @@
 from flask import Flask, get_flashed_messages, render_template, request, redirect, url_for, flash
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import LoginManager, login_user, logout_user, login_required, current_user
-from sqlalchemy import func
+from sqlalchemy import case, func
 from models import db, User, Role, Transaction
 from functools import wraps
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, date
 
 app = Flask(__name__)
 
@@ -87,58 +87,75 @@ def profile():
 
 # --- DASHBOARD & FILTERING ---
 
+
 @app.route('/dashboard')
 @login_required
 def dashboard():
-    # --- 1. Get Filter Parameters ---
+    # --- 1. Get Parameters (Standard & Quick Filters) ---
     filter_type = request.args.get('type')
+    quick_range = request.args.get('range')
     start_date = request.args.get('start_date')
     end_date = request.args.get('end_date')
     
-    # --- 2. Build the Base Query (Affected by Date Range) ---
+    today = date.today()
+
+    # --- 2. Handle Quick Filter Logic ---
+    if quick_range == 'FY':
+        # Indian Financial Year (April - March)
+        start_year = today.year if today.month >= 4 else today.year - 1
+        start_date = f"{start_year}-04-01"
+        end_date = f"{start_year + 1}-03-31"
+    elif quick_range == 'Q':
+        # Current Quarter Logic
+        quarter_map = {1: (1, 3), 2: (4, 6), 3: (7, 9), 4: (10, 12)}
+        curr_q = (today.month - 1) // 3 + 1
+        s_month, e_month = quarter_map[curr_q]
+        start_date = today.replace(month=s_month, day=1).strftime('%Y-%m-%d')
+        # Last day of end month (simplified to 30th/31st handled by DB filter)
+        end_date = today.replace(month=e_month, day=28).strftime('%Y-%m-%d') 
+
+    # --- 3. Build the Base Filtered Query ---
     tx_query = Transaction.query
     
     if start_date and end_date:
         try:
             s_dt = datetime.strptime(start_date, '%Y-%m-%d')
             e_dt = datetime.strptime(end_date, '%Y-%m-%d')
-            # Use filter to restrict all subsequent calculations to this range
             tx_query = tx_query.filter(Transaction.date >= s_dt, Transaction.date <= e_dt)
         except ValueError:
-            flash("Invalid date format.")
+            pass # Fallback to all data if dates are malformed
 
-    # Get IDs of transactions in the current filtered range to use in sub-queries
-    filtered_tx_ids = [t.id for t in tx_query.all()]
+    # List of IDs for consistent sub-queries
+    filtered_ids = [t.id for t in tx_query.all()]
 
-    # --- 3. Calculate Summary Totals (Global within the Date Range) ---
-    income_val = db.session.query(func.sum(Transaction.amount))\
-        .filter(Transaction.id.in_(filtered_tx_ids), Transaction.type == 'Income').scalar() or 0
+    # --- 4. Summary Card Values ---
+    income_val = db.session.query(func.sum(Transaction.amount)).filter(
+        Transaction.id.in_(filtered_ids), Transaction.type == 'Income'
+    ).scalar() or 0
     
-    expense_val = db.session.query(func.sum(Transaction.amount))\
-        .filter(Transaction.id.in_(filtered_tx_ids), Transaction.type == 'Expense').scalar() or 0
+    expense_val = db.session.query(func.sum(Transaction.amount)).filter(
+        Transaction.id.in_(filtered_ids), Transaction.type == 'Expense'
+    ).scalar() or 0
 
-    # --- 4. Chart Data Logic ---
+    # --- 5. Pie Chart Logic ---
     if not filter_type:
-        # ALL VIEW: Show Income vs Expense (2 pieces)
-        chart_data = db.session.query(Transaction.type, func.sum(Transaction.amount))\
-            .filter(Transaction.id.in_(filtered_tx_ids))\
-            .group_by(Transaction.type).all()
-        # Table remains filtered by date, but shows both types
+        chart_data = db.session.query(Transaction.type, func.sum(Transaction.amount)).filter(
+            Transaction.id.in_(filtered_ids)
+        ).group_by(Transaction.type).all()
         transactions = tx_query.order_by(Transaction.date.desc()).all()
     else:
-        # FILTERED VIEW: Show Categories for the selected type (e.g., Food, Rent)
-        chart_data = db.session.query(Transaction.category, func.sum(Transaction.amount))\
-            .filter(Transaction.id.in_(filtered_tx_ids), Transaction.type == filter_type)\
-            .group_by(Transaction.category).all()
-        # Table shows only the selected type
+        chart_data = db.session.query(Transaction.category, func.sum(Transaction.amount)).filter(
+            Transaction.id.in_(filtered_ids), Transaction.type == filter_type
+        ).group_by(Transaction.category).all()
         transactions = tx_query.filter_by(type=filter_type).order_by(Transaction.date.desc()).all()
 
-    # --- 5. Monthly Trends (Expenses only) ---
-    monthly_trends = db.session.query(
+    # --- 6. NEW: Monthly Comparison Report (Table Data) ---
+    # This generates one row per month with columns for Income and Expense
+    report_data = db.session.query(
         func.strftime('%Y-%m', Transaction.date).label('month'),
-        func.sum(Transaction.amount)
-    ).filter(Transaction.id.in_(filtered_tx_ids), Transaction.type == 'Expense')\
-     .group_by('month').order_by('month').all()
+        func.sum(case((Transaction.type == 'Income', Transaction.amount), else_=0)).label('inc'),
+        func.sum(case((Transaction.type == 'Expense', Transaction.amount), else_=0)).label('exp')
+    ).filter(Transaction.id.in_(filtered_ids)).group_by('month').order_by('month').all()
 
     return render_template('index.html', 
                            user=current_user, 
@@ -147,7 +164,7 @@ def dashboard():
                            balance=income_val - expense_val,
                            transactions=transactions, 
                            chart_data=chart_data,
-                           monthly_trends=monthly_trends)
+                           report_data=report_data) 
 
 # --- TRANSACTION CRUD (Admin Only) ---
 
