@@ -76,7 +76,7 @@ Unlike basic trackers, every entry features **Dual-Date Tracking**:
 1.  **Clone the Repository**
 
     ```bash
-    git clone https://github.com/your-username/finance-engine-v2.git
+    git clone git_url
     cd finance-engine-v2
     ```
 
