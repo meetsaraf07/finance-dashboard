@@ -20,7 +20,6 @@ class User(db.Model, UserMixin):
     role = db.relationship('Role', backref='users', lazy=True)
     transactions = db.relationship('Transaction', backref='author', lazy=True)
 
-    # Password Security Methods
     def set_password(self, password):
         self.password_hash = generate_password_hash(password)
 
@@ -32,6 +31,14 @@ class Transaction(db.Model):
     amount = db.Column(db.Float, nullable=False)
     type = db.Column(db.String(10), nullable=False) # 'Income' or 'Expense'
     category = db.Column(db.String(50), nullable=False)
-    date = db.Column(db.DateTime, default=datetime.utcnow)
     description = db.Column(db.String(200))
+    
+    # 1. USER DATE: The date the transaction actually happened. 
+    # Use db.Date instead of DateTime to avoid time-zone confusion in reports.
+    txn_date = db.Column(db.Date, nullable=False, default=datetime.utcnow().date)
+    
+    # 2. SYSTEM DATE: When the record was physically added to the DB.
+    # Useful for sorting transactions added on the same day.
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)

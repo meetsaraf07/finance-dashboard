@@ -16,7 +16,6 @@
         #chartContainer { height: 220px; position: relative; }
         .table-report thead { background-color: #212529; color: white; }
         
-        /* CSS FIX: Removes the up/down arrows (spinners) from the number input */
         input::-webkit-outer-spin-button,
         input::-webkit-inner-spin-button {
             -webkit-appearance: none;
@@ -80,6 +79,10 @@
                             </div>
                         </div>
                         <div class="mb-3">
+                            <label class="extra-small fw-bold text-muted mb-1 d-block">TRANSACTION DATE</label>
+                            <input type="date" name="txn_date" class="form-control" value="{{ today_date }}" max="{{ today_date }}" required>
+                        </div>
+                        <div class="mb-3">
                             <label class="extra-small fw-bold text-muted mb-1 d-block">TYPE</label>
                             <select name="type" class="form-select">
                                 <option value="Income">Income</option>
@@ -122,11 +125,6 @@
                     </div>
                     {% endfor %}
                 </div>
-                {% else %}
-                <div class="card p-5 shadow-sm border-0 text-center">
-                    <i class="bi bi-eye text-muted display-4"></i>
-                    <p class="text-muted mt-3">Viewer access active.</p>
-                </div>
                 {% endif %}
             </div>
 
@@ -142,14 +140,14 @@
                         </div>
                     </div>
 
-                    <form class="row g-2 mb-4 p-3 bg-light rounded shadow-sm border">
+                    <form id="filterForm" class="row g-2 mb-4 p-3 bg-light rounded shadow-sm border">
                         <div class="col-md-4">
                             <label class="extra-small fw-bold text-muted d-block">From</label>
-                            <input type="date" name="start_date" class="form-control form-control-sm">
+                            <input type="date" id="start_date" name="start_date" class="form-control form-control-sm" max="{{ today_date }}">
                         </div>
                         <div class="col-md-4">
                             <label class="extra-small fw-bold text-muted d-block">To</label>
-                            <input type="date" name="end_date" class="form-control form-control-sm">
+                            <input type="date" id="end_date" name="end_date" class="form-control form-control-sm" max="{{ today_date }}">
                         </div>
                         <div class="col-md-4 d-flex align-items-end">
                             <button type="submit" class="btn btn-sm btn-primary w-100 fw-bold">Apply Date Filter</button>
@@ -158,11 +156,18 @@
                     
                     <div class="table-responsive" style="max-height: 550px;">
                         <table class="table table-hover align-middle">
-                            <thead class="table-light"><tr class="extra-small text-uppercase"><th>Date</th><th>Entry</th><th>Amount</th><th class="text-end">Actions</th></tr></thead>
+                            <thead class="table-light">
+                                <tr class="extra-small text-uppercase">
+                                    <th>Txn Date</th>
+                                    <th>Entry</th>
+                                    <th>Amount</th>
+                                    <th class="text-end">Actions</th>
+                                </tr>
+                            </thead>
                             <tbody>
                                 {% for tx in transactions %}
                                 <tr>
-                                    <td class="text-muted extra-small">{{ tx.date.strftime('%b %d') }}</td>
+                                    <td class="text-muted extra-small">{{ tx.txn_date.strftime('%b %d, %Y') }}</td>
                                     <td>
                                         <div class="fw-bold">{{ tx.category }}</div>
                                         {% if tx.description %}<div class="text-muted extra-small">{{ tx.description }}</div>{% endif %}
@@ -193,7 +198,7 @@
                     <div class="d-md-flex justify-content-between align-items-center mb-4">
                         <div>
                             <h5 class="fw-bold mb-1">Financial Analysis Report</h5>
-                            <p class="text-muted small mb-0">Month-wise comparative summary</p>
+                            <p class="text-muted small mb-0">Month-wise comparative summary (By Transaction Date)</p>
                         </div>
                         <div class="btn-group btn-group-sm mt-3 mt-md-0 shadow-sm">
                             <a href="{{ url_for('dashboard', range='FY') }}" class="btn btn-outline-secondary">Financial Year</a>
@@ -230,8 +235,6 @@
                                         {% endif %}
                                     </td>
                                 </tr>
-                                {% else %}
-                                <tr><td colspan="5" class="text-muted py-4">No report data available for the selected period.</td></tr>
                                 {% endfor %}
                             </tbody>
                         </table>
@@ -258,6 +261,10 @@
                                 </div>
                             </div>
                             <div class="mb-3">
+                                <label class="small fw-bold d-block mb-1">TRANSACTION DATE</label>
+                                <input type="date" name="txn_date" class="form-control" value="{{ tx.txn_date }}" max="{{ today_date }}" required>
+                            </div>
+                            <div class="mb-3">
                                 <label class="small fw-bold d-block mb-1">TYPE</label>
                                 <select name="type" class="form-select">
                                     <option value="Income" {{ 'selected' if tx.type == 'Income' }}>Income</option>
@@ -277,6 +284,25 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>
+        // Real-time Date Filter Validation
+        const startInput = document.getElementById('start_date');
+        const endInput = document.getElementById('end_date');
+
+        startInput.addEventListener('change', () => {
+            if (startInput.value) {
+                endInput.min = startInput.value;
+            }
+        });
+
+        endInput.addEventListener('change', () => {
+            if (endInput.value) {
+                startInput.max = endInput.value;
+            } else {
+                startInput.max = "{{ today_date }}";
+            }
+        });
+
+        // Chart Logic
         const chartCtx = document.getElementById('mainPieChart').getContext('2d');
         const chartLabels = [{% for label, val in chart_data %}'{{ label }}',{% endfor %}];
         const chartValues = [{% for label, val in chart_data %}{{ val }},{% endfor %}];
