@@ -1,0 +1,128 @@
+{% extends "base.html" %} 
+{% block content %}
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-md-4">
+            <div class="card p-4 shadow-sm border-0 sticky-top" style="top: 20px;">
+                <h5 class="fw-bold mb-3 text-uppercase small text-muted">New Entry</h5>
+                <form action="{{ url_for('add_transaction') }}" method="POST">
+                    <div class="mb-3">
+                        <label class="extra-small fw-bold text-muted">Amount</label>
+                        <div class="input-group">
+                            <span class="input-group-text">$</span>
+                            <input type="number" step="0.01" name="amount" class="form-control" required>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="extra-small fw-bold text-muted">Transaction Date</label>
+                        <input type="date" name="txn_date" class="form-control" value="{{ today_date }}" max="{{ today_date }}" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="extra-small fw-bold text-muted mb-2 d-block text-uppercase">Transaction Type</label>
+                        <div class="btn-group w-100 shadow-sm" role="group">
+                            <input type="radio" class="btn-check" name="type" id="typeIncome" value="Income" autocomplete="off" checked>
+                            <label class="btn btn-outline-success fw-bold py-2" for="typeIncome">
+                                <i class="bi bi-arrow-up-circle me-1"></i> Income
+                            </label>
+
+                            <input type="radio" class="btn-check" name="type" id="typeExpense" value="Expense" autocomplete="off">
+                            <label class="btn btn-outline-danger fw-bold py-2" for="typeExpense">
+                                <i class="bi bi-arrow-down-circle me-1"></i> Expense
+                            </label>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="extra-small fw-bold text-muted">Category</label>
+                        <input type="text" name="category" class="form-control" placeholder="Rent, Salary..." required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="extra-small fw-bold text-muted">Description</label>
+                        <textarea name="description" class="form-control" rows="2"></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-dark w-100 fw-bold">Upload Transaction</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="col-md-8">
+            <div class="card p-4 shadow-sm border-0">
+                <h5 class="fw-bold mb-4">System Upload Log <span class="badge bg-secondary extra-small ms-2">Sorted by Entry Date</span></h5>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead class="table-light extra-small text-uppercase">
+                            <tr>
+                                <th>Uploaded At</th>
+                                <th>Txn Date</th>
+                                <th>Category</th>
+                                <th>Amount</th>
+                                <th class="text-end">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for tx in transactions %}
+                            <tr>
+                                <td class="small text-muted">{{ tx.created_at.strftime('%d %b, %H:%M') }}</td>
+                                <td class="fw-bold small">{{ tx.txn_date.strftime('%b %d, %Y') }}</td>
+                                <td>{{ tx.category }}</td>
+                                <td class="{{ 'text-success' if tx.type == 'Income' else 'text-danger' }} fw-bold">
+                                    {{ '+' if tx.type == 'Income' else '-' }}${{ "%.2f"|format(tx.amount) }}
+                                </td>
+                                <td class="text-end">
+                                    <button class="btn btn-sm text-primary" data-bs-toggle="modal" data-bs-target="#editModal{{tx.id}}"><i class="bi bi-pencil"></i></button>
+                                    <a href="{{ url_for('delete_transaction', id=tx.id) }}" class="btn btn-sm text-danger"><i class="bi bi-trash"></i></a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% for tx in transactions %}
+<div class="modal fade" id="editModal{{tx.id}}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content text-dark">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold">Edit System Record</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="{{ url_for('edit_transaction', id=tx.id) }}" method="POST">
+                <div class="modal-body text-start">
+                    <div class="mb-3">
+                        <label class="small fw-bold text-muted d-block mb-1">AMOUNT</label>
+                        <div class="input-group">
+                            <span class="input-group-text">$</span>
+                            <input type="number" step="0.01" name="amount" value="{{ tx.amount }}" class="form-control" required>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="small fw-bold text-muted d-block mb-1">TRANSACTION DATE</label>
+                        <input type="date" name="txn_date" class="form-control" value="{{ tx.txn_date }}" max="{{ today_date }}" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="small fw-bold text-muted d-block mb-1">TYPE</label>
+                        <select name="type" class="form-select">
+                            <option value="Income" {{ 'selected' if tx.type == 'Income' }}>Income</option>
+                            <option value="Expense" {{ 'selected' if tx.type == 'Expense' }}>Expense</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="small fw-bold text-muted d-block mb-1">CATEGORY</label>
+                        <input type="text" name="category" value="{{ tx.category }}" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="small fw-bold text-muted d-block mb-1">DESCRIPTION</label>
+                        <textarea name="description" class="form-control" rows="2">{{ tx.description }}</textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-primary w-100 fw-bold">Update System Record</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endfor %}
+{% endblock %}

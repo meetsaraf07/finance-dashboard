@@ -66,11 +66,16 @@ def logout():
 @login_required
 def profile():
     if request.method == 'POST':
-        new_password = request.form.get('password')
-        if new_password:
-            current_user.set_password(new_password)
+        pwd = request.form.get('password')
+        conf_pwd = request.form.get('confirm_password')
+        
+        if pwd != conf_pwd:
+            flash("Error: Passwords did not match.")
+        else:
+            current_user.set_password(pwd)
             db.session.commit()
-            flash("Password updated successfully!")
+            flash("Security updated: Password changed successfully.")
+            
     return render_template('profile.html', user=current_user)
 
 # --- DASHBOARD & FILTERING ---
@@ -156,32 +161,32 @@ def add_transaction():
     
     if not amount or not category or not date_str:
         flash("Missing required fields.")
-        return redirect(url_for('dashboard'))
+        return redirect(request.referrer or url_for('dashboard'))
 
     try:
         selected_date = datetime.strptime(date_str, '%Y-%m-%d').date()
         
-        # BUG 1 FIX: Prevent Future Dates
         if selected_date > date.today():
             flash("Error: Future dates are not allowed.")
-            return redirect(url_for('dashboard'))
+            return redirect(request.referrer or url_for('dashboard'))
 
         new_tx = Transaction(
             amount=float(amount),
             type=request.form.get('type'),
             category=category,
             description=request.form.get('description'),
-            txn_date=selected_date, # NEW COLUMN
+            txn_date=selected_date,
             user_id=current_user.id
         )
         db.session.add(new_tx)
         db.session.commit()
-        flash("Transaction recorded!")
+        flash("Transaction recorded successfully!")
     except Exception as e:
         db.session.rollback()
         flash(f"Error: {str(e)}")
         
-    return redirect(url_for('dashboard'))
+    # FIX: Redirect back to the page you were just on
+    return redirect(request.referrer or url_for('dashboard'))
 
 @app.route('/edit_transaction/<int:id>', methods=['POST'])
 @login_required
@@ -193,7 +198,7 @@ def edit_transaction(id):
         selected_date = datetime.strptime(date_str, '%Y-%m-%d').date()
         if selected_date > date.today():
             flash("Error: Future dates are not allowed.")
-            return redirect(url_for('dashboard'))
+            return redirect(request.referrer or url_for('dashboard'))
 
         tx.amount = float(request.form.get('amount'))
         tx.type = request.form.get('type')
@@ -206,9 +211,7 @@ def edit_transaction(id):
     except Exception:
         db.session.rollback()
         flash("Update failed.")
-    return redirect(url_for('dashboard'))
-
-# (Delete and User Management Routes remain same as provided)
+    return redirect(request.referrer or url_for('dashboard'))
 
 @app.route('/delete_transaction/<int:id>')
 @login_required
@@ -218,7 +221,8 @@ def delete_transaction(id):
     db.session.delete(tx)
     db.session.commit()
     flash("Record deleted.")
-    return redirect(url_for('dashboard'))
+    # FIX: Use request.referrer to stay on the Management page
+    return redirect(request.referrer or url_for('dashboard'))
 
 # --- USER MANAGEMENT ---
 
@@ -261,6 +265,17 @@ def update_user(id):
     else:
         flash("Cannot modify your own status.")
     return redirect(url_for('manage_users'))
+
+@app.route('/transactions')
+@login_required
+@admin_required
+def manage_transactions():
+    # Primary sort: When it was added to the system (Newest first)
+    transactions = Transaction.query.order_by(Transaction.created_at.desc()).all()
+    today_date = date.today().strftime('%Y-%m-%d')
+    return render_template('transactions.html', 
+                           transactions=transactions, 
+                           today_date=today_date)
 
 if __name__ == '__main__':
     app.run(debug=True)

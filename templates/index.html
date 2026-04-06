@@ -1,340 +1,190 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
-    <title>Finance Dashboard - {{ user.role.name if user.role else 'User' }}</title>
-    <style>
-        .card { border: none; border-radius: 12px; }
-        .summary-card { transition: transform 0.2s; cursor: default; }
-        .summary-card:hover { transform: translateY(-5px); }
-        .role-badge { font-size: 0.75rem; vertical-align: middle; }
-        .extra-small { font-size: 0.75rem; }
-        .progress { background-color: #495057; border-radius: 4px; }
-        #chartContainer { height: 220px; position: relative; }
-        .table-report thead { background-color: #212529; color: white; }
-        
-        input::-webkit-outer-spin-button,
-        input::-webkit-inner-spin-button {
-            -webkit-appearance: none;
-            margin: 0;
-        }
-        input[type=number] {
-            -moz-appearance: textfield;
-        }
-    </style>
-</head>
-<body class="bg-light">
+{% extends "base.html" %}
 
-    <nav class="navbar navbar-dark bg-dark mb-4 shadow-sm">
-        <div class="container">
-            <span class="navbar-brand fw-bold"><i class="bi bi-wallet2 me-2"></i>Finance Dashboard</span>
-            <div class="d-flex text-white align-items-center">
-                <span class="me-3 small text-white">
-                    <strong>{{ user.username }}</strong> 
-                    <span class="badge bg-secondary ms-1 role-badge">{{ user.role.name }}</span>
-                </span>
-                <div class="btn-group shadow-sm">
-                    <a href="{{ url_for('profile') }}" class="btn btn-outline-light btn-sm"><i class="bi bi-person-circle"></i> Profile</a>
-                    {% if user.role.name == 'Admin' %}
-                        <a href="{{ url_for('manage_users') }}" class="btn btn-outline-light btn-sm">Users</a>
-                    {% endif %}
-                    <a href="{{ url_for('logout') }}" class="btn btn-outline-danger btn-sm">Logout</a>
+{% block title %}Analytics Dashboard{% endblock %}
+
+{% block extra_css %}
+<style>
+    .dashboard-row { align-items: flex-start !important; }
+    .txn-scroll-container {
+        height: 480px; 
+        overflow-y: auto;
+        border-radius: 4px;
+        scrollbar-width: thin;
+    }
+    .sticky-thead {
+        position: sticky; top: 0; background-color: white; z-index: 10;
+        border-bottom: 2px solid #dee2e6;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row mb-4 text-center">
+    <div class="col-md-4 mb-3">
+        <div class="card summary-card bg-success text-white shadow-sm p-3">
+            <span class="small text-uppercase opacity-75">Total Income</span>
+            <h2 class="mb-0 fw-bold">${{ "%.2f"|format(income) }}</h2>
+        </div>
+    </div>
+    <div class="col-md-4 mb-3">
+        <div class="card summary-card bg-danger text-white shadow-sm p-3">
+            <span class="small text-uppercase opacity-75">Total Expenses</span>
+            <h2 class="mb-0 fw-bold">${{ "%.2f"|format(expense) }}</h2>
+        </div>
+    </div>
+    <div class="col-md-4 mb-3">
+        <div class="card summary-card bg-primary text-white shadow-sm p-3">
+            <span class="small text-uppercase opacity-75">Net Balance</span>
+            <h2 class="mb-0 fw-bold">${{ "%.2f"|format(balance) }}</h2>
+        </div>
+    </div>
+</div>
+
+<div class="row dashboard-row">
+    <div class="col-md-4 mb-4">
+        <div class="card p-4 shadow-sm border-0 bg-dark text-white">
+            <h5 class="fw-bold mb-4 small text-uppercase text-info">Expense Breakdown</h5>
+            <div id="chartContainer" class="mb-4">
+                <canvas id="mainPieChart"></canvas>
+            </div>
+            <h6 class="extra-small fw-bold text-white-50 mb-3 text-uppercase">Data Composition</h6>
+            {% set total_val = 0 %}
+            {% for label, val in chart_data %}{% set total_val = total_val + val %}{% endfor %}
+            {% for label, val in chart_data %}
+            {% set per = (val / total_val * 100) if total_val > 0 else 0 %}
+            <div class="mb-3">
+                <div class="d-flex justify-content-between mb-1 small">
+                    <span>{{ label }}</span>
+                    <span class="text-info fw-bold">${{ "%.2f"|format(val) }}</span>
+                </div>
+                <div class="progress" style="height: 6px;">
+                    <div class="progress-bar bg-info" style="width: {{ per }}%;"></div>
                 </div>
             </div>
-        </div>
-    </nav>
-
-    <div class="container pb-5">
-        {% with messages = get_flashed_messages() %}
-          {% if messages %}
-            {% for message in messages %}
-              <div class="alert alert-info alert-dismissible fade show shadow-sm small" role="alert">
-                {{ message }}
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-              </div>
             {% endfor %}
-          {% endif %}
-        {% endwith %}
-
-        <div class="row mb-4 text-center">
-            <div class="col-md-4 mb-3"><div class="card summary-card bg-success text-white shadow-sm p-3"><span>Total Income</span><h2 class="mb-0">${{ "%.2f"|format(income) }}</h2></div></div>
-            <div class="col-md-4 mb-3"><div class="card summary-card bg-danger text-white shadow-sm p-3"><span>Total Expenses</span><h2 class="mb-0">${{ "%.2f"|format(expense) }}</h2></div></div>
-            <div class="col-md-4 mb-3"><div class="card summary-card bg-primary text-white shadow-sm p-3"><span>Net Balance</span><h2 class="mb-0">${{ "%.2f"|format(balance) }}</h2></div></div>
         </div>
-
-        <div class="row">
-            <div class="col-md-4 mb-4">
-                {% if user.role.name == 'Admin' %}
-                <div class="card p-4 shadow-sm border-0 mb-4">
-                    <h5 class="fw-bold mb-3 small text-uppercase text-muted">Add Transaction</h5>
-                    <form action="{{ url_for('add_transaction') }}" method="POST">
-                        <div class="mb-3">
-                            <label class="extra-small fw-bold text-muted mb-1 d-block">AMOUNT</label>
-                            <div class="input-group">
-                                <span class="input-group-text bg-white border-end-0 text-muted">$</span>
-                                <input type="number" step="0.01" name="amount" class="form-control border-start-0" placeholder="0.00" required>
-                            </div>
-                        </div>
-                        <div class="mb-3">
-                            <label class="extra-small fw-bold text-muted mb-1 d-block">TRANSACTION DATE</label>
-                            <input type="date" name="txn_date" class="form-control" value="{{ today_date }}" max="{{ today_date }}" required>
-                        </div>
-                        <div class="mb-3">
-                            <label class="extra-small fw-bold text-muted mb-1 d-block">TYPE</label>
-                            <select name="type" class="form-select">
-                                <option value="Income">Income</option>
-                                <option value="Expense">Expense</option>
-                            </select>
-                        </div>
-                        <div class="mb-3">
-                            <label class="extra-small fw-bold text-muted mb-1 d-block">CATEGORY</label>
-                            <input type="text" name="category" class="form-control" placeholder="e.g. Salary, Rent" required>
-                        </div>
-                        <div class="mb-3">
-                            <label class="extra-small fw-bold text-muted mb-1 d-block">DESCRIPTION</label>
-                            <textarea name="description" class="form-control" rows="2" placeholder="Optional notes..."></textarea>
-                        </div>
-                        <button type="submit" class="btn btn-dark w-100 fw-bold py-2">Save Record</button>
-                    </form>
-                </div>
-                {% endif %}
-
-                {% if user.role.name in ['Admin', 'Analyst'] %}
-                <div class="card p-4 shadow-sm border-0 bg-dark text-white">
-                    <h5 class="fw-bold mb-4 small text-uppercase text-info">Visual Breakdown</h5>
-                    <div id="chartContainer" class="mb-4">
-                        <canvas id="mainPieChart"></canvas>
-                    </div>
-
-                    <h6 class="extra-small fw-bold text-white-50 mb-3">DATA POINTS</h6>
-                    {% set total_val = 0 %}
-                    {% for label, val in chart_data %}{% set total_val = total_val + val %}{% endfor %}
-                    {% for label, val in chart_data %}
-                    {% set per = (val / total_val * 100) if total_val > 0 else 0 %}
-                    <div class="mb-3">
-                        <div class="d-flex justify-content-between mb-1 small">
-                            <span class="text-white">{{ label }}</span>
-                            <span class="text-info fw-bold">${{ "%.2f"|format(val) }}</span>
-                        </div>
-                        <div class="progress" style="height: 6px;">
-                            <div class="progress-bar bg-info" role="progressbar" style="width: {{ per }}%;"></div>
-                        </div>
-                    </div>
-                    {% endfor %}
-                </div>
-                {% endif %}
-            </div>
-
-            <div class="col-md-8">
-                {% if user.role.name in ['Admin', 'Analyst'] %}
-                <div class="card p-4 shadow-sm border-0">
-                    <div class="d-md-flex justify-content-between align-items-center mb-4">
-                        <h5 class="fw-bold mb-2 mb-md-0">Activity Log</h5>
-                        <div class="btn-group btn-group-sm shadow-sm">
-                            <a href="{{ url_for('dashboard') }}" class="btn btn-outline-dark">All</a>
-                            <a href="{{ url_for('dashboard', type='Income') }}" class="btn btn-outline-success">Incomes</a>
-                            <a href="{{ url_for('dashboard', type='Expense') }}" class="btn btn-outline-danger">Expenses</a>
-                        </div>
-                    </div>
-
-                    <form id="filterForm" class="row g-2 mb-4 p-3 bg-light rounded shadow-sm border">
-                        <div class="col-md-4">
-                            <label class="extra-small fw-bold text-muted d-block">From</label>
-                            <input type="date" id="start_date" name="start_date" class="form-control form-control-sm" max="{{ today_date }}">
-                        </div>
-                        <div class="col-md-4">
-                            <label class="extra-small fw-bold text-muted d-block">To</label>
-                            <input type="date" id="end_date" name="end_date" class="form-control form-control-sm" max="{{ today_date }}">
-                        </div>
-                        <div class="col-md-4 d-flex align-items-end">
-                            <button type="submit" class="btn btn-sm btn-primary w-100 fw-bold">Apply Date Filter</button>
-                        </div>
-                    </form>
-                    
-                    <div class="table-responsive" style="max-height: 550px;">
-                        <table class="table table-hover align-middle">
-                            <thead class="table-light">
-                                <tr class="extra-small text-uppercase">
-                                    <th>Txn Date</th>
-                                    <th>Entry</th>
-                                    <th>Amount</th>
-                                    <th class="text-end">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for tx in transactions %}
-                                <tr>
-                                    <td class="text-muted extra-small">{{ tx.txn_date.strftime('%b %d, %Y') }}</td>
-                                    <td>
-                                        <div class="fw-bold">{{ tx.category }}</div>
-                                        {% if tx.description %}<div class="text-muted extra-small">{{ tx.description }}</div>{% endif %}
-                                    </td>
-                                    <td class="{{ 'text-success' if tx.type == 'Income' else 'text-danger' }} fw-bold">
-                                        {{ '+' if tx.type == 'Income' else '-' }}${{ "%.2f"|format(tx.amount) }}
-                                    </td>
-                                    <td class="text-end">
-                                        {% if user.role.name == 'Admin' %}
-                                        <button class="btn btn-sm text-primary" data-bs-toggle="modal" data-bs-target="#editModal{{tx.id}}"><i class="bi bi-pencil-square"></i></button>
-                                        <a href="{{ url_for('delete_transaction', id=tx.id) }}" class="btn btn-sm text-danger" onclick="return confirm('Delete record?')"><i class="bi bi-trash"></i></a>
-                                        {% endif %}
-                                    </td>
-                                </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-                {% endif %}
-            </div>
-        </div>
-
-        {% if user.role.name in ['Admin', 'Analyst'] %}
-        <div class="row mt-4">
-            <div class="col-12">
-                <div class="card p-4 shadow-sm border-0">
-                    <div class="d-md-flex justify-content-between align-items-center mb-4">
-                        <div>
-                            <h5 class="fw-bold mb-1">Financial Analysis Report</h5>
-                            <p class="text-muted small mb-0">Month-wise comparative summary (By Transaction Date)</p>
-                        </div>
-                        <div class="btn-group btn-group-sm mt-3 mt-md-0 shadow-sm">
-                            <a href="{{ url_for('dashboard', range='FY') }}" class="btn btn-outline-secondary">Financial Year</a>
-                            <a href="{{ url_for('dashboard', range='Q') }}" class="btn btn-outline-secondary">Current Quarter</a>
-                            <a href="{{ url_for('dashboard') }}" class="btn btn-dark">Reset</a>
-                        </div>
-                    </div>
-
-                    <div class="table-responsive">
-                        <table class="table table-report table-bordered text-center align-middle">
-                            <thead>
-                                <tr class="extra-small text-uppercase">
-                                    <th>Month</th>
-                                    <th>Total Income</th>
-                                    <th>Total Expense</th>
-                                    <th>Net Savings</th>
-                                    <th>Status</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for month, inc, exp in report_data %}
-                                <tr>
-                                    <td class="fw-bold">{{ month }}</td>
-                                    <td class="text-success fw-bold">${{ "%.2f"|format(inc) }}</td>
-                                    <td class="text-danger fw-bold">${{ "%.2f"|format(exp) }}</td>
-                                    <td class="fw-bold {% if inc >= exp %}text-primary{% else %}text-danger{% endif %}">
-                                        ${{ "%.2f"|format(inc - exp) }}
-                                    </td>
-                                    <td>
-                                        {% if inc >= exp %}
-                                            <span class="badge bg-success-subtle text-success px-3">Surplus</span>
-                                        {% else %}
-                                            <span class="badge bg-danger-subtle text-danger px-3">Deficit</span>
-                                        {% endif %}
-                                    </td>
-                                </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </div>
-        {% endif %}
     </div>
 
-    {% if user.role.name == 'Admin' %}
-        {% for tx in transactions %}
-        <div class="modal fade" id="editModal{{tx.id}}" tabindex="-1" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered">
-                <div class="modal-content text-dark">
-                    <div class="modal-header"><h5 class="modal-title fw-bold">Edit Record</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
-                    <form action="{{ url_for('edit_transaction', id=tx.id) }}" method="POST">
-                        <div class="modal-body text-start">
-                            <div class="mb-3">
-                                <label class="small fw-bold d-block mb-1">AMOUNT</label>
-                                <div class="input-group">
-                                    <span class="input-group-text">$</span>
-                                    <input type="number" step="0.01" name="amount" value="{{ tx.amount }}" class="form-control" required>
-                                </div>
-                            </div>
-                            <div class="mb-3">
-                                <label class="small fw-bold d-block mb-1">TRANSACTION DATE</label>
-                                <input type="date" name="txn_date" class="form-control" value="{{ tx.txn_date }}" max="{{ today_date }}" required>
-                            </div>
-                            <div class="mb-3">
-                                <label class="small fw-bold d-block mb-1">TYPE</label>
-                                <select name="type" class="form-select">
-                                    <option value="Income" {{ 'selected' if tx.type == 'Income' }}>Income</option>
-                                    <option value="Expense" {{ 'selected' if tx.type == 'Expense' }}>Expense</option>
-                                </select>
-                            </div>
-                            <div class="mb-3"><label class="small fw-bold d-block mb-1">CATEGORY</label><input type="text" name="category" value="{{ tx.category }}" class="form-control" required></div>
-                            <div class="mb-3"><label class="small fw-bold d-block mb-1">DESCRIPTION</label><textarea name="description" class="form-control" rows="2">{{ tx.description }}</textarea></div>
-                        </div>
-                        <div class="modal-footer"><button type="submit" class="btn btn-primary fw-bold">Update</button></div>
-                    </form>
+    <div class="col-md-8">
+        <div class="card p-4 shadow-sm border-0">
+            {% if current_user.role.name in ['Admin', 'Analyst'] %}
+                <div class="d-md-flex justify-content-between align-items-center mb-4">
+                    <h5 class="fw-bold mb-0 text-dark">Recent Transactions</h5>
+                    <div class="btn-group btn-group-sm">
+                        <a href="{{ url_for('dashboard') }}" class="btn btn-outline-dark">All</a>
+                        <a href="{{ url_for('dashboard', type='Income') }}" class="btn btn-outline-success">Incomes</a>
+                        <a href="{{ url_for('dashboard', type='Expense') }}" class="btn btn-outline-danger">Expenses</a>
+                    </div>
                 </div>
-            </div>
+                
+                <div class="txn-scroll-container">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="sticky-thead">
+                            <tr class="extra-small text-uppercase">
+                                <th>Date</th><th>Category</th><th>Amount</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for tx in transactions %}
+                            <tr>
+                                <td class="text-muted extra-small">{{ tx.txn_date.strftime('%b %d, %Y') }}</td>
+                                <td class="fw-bold">{{ tx.category }}</td>
+                                <td class="{{ 'text-success' if tx.type == 'Income' else 'text-danger' }} fw-bold">
+                                    {{ '+' if tx.type == 'Income' else '-' }}${{ "%.2f"|format(tx.amount) }}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="text-center py-5">
+                    <i class="bi bi-shield-lock text-muted opacity-25 fs-1"></i>
+                    <h5 class="fw-bold mt-3">Ledger Restricted</h5>
+                    <p class="text-muted small">Only Admins/Analysts can view the transaction list.</p>
+                </div>
+            {% endif %}
         </div>
-        {% endfor %}
-    {% endif %}
+    </div>
+</div>
 
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script>
-        // Real-time Date Filter Validation
-        const startInput = document.getElementById('start_date');
-        const endInput = document.getElementById('end_date');
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card p-4 shadow-sm border-0">
+            {% if current_user.role.name in ['Admin', 'Analyst'] %}
+                <div class="d-md-flex justify-content-between align-items-center mb-4">
+                    <div>
+                        <h5 class="fw-bold mb-1 text-dark">Monthly Statement</h5>
+                        <p class="text-muted small mb-0">Financial Year Analytics</p>
+                    </div>
+                    <div class="btn-group btn-group-sm mt-3 mt-md-0 shadow-sm">
+                        <a href="{{ url_for('dashboard', range='FY') }}" class="btn btn-outline-secondary">Financial Year</a>
+                        <a href="{{ url_for('dashboard', range='Q') }}" class="btn btn-outline-secondary">Current Quarter</a>
+                        <a href="{{ url_for('dashboard') }}" class="btn btn-dark">Reset / Refresh</a>
+                    </div>
+                </div>
 
-        startInput.addEventListener('change', () => {
-            if (startInput.value) {
-                endInput.min = startInput.value;
-            }
-        });
+                <div class="table-responsive">
+                    <table class="table table-report table-bordered text-center align-middle mb-0">
+                        <thead class="table-dark small text-uppercase">
+                            <tr>
+                                <th>Period</th>
+                                <th>Income</th>
+                                <th>Expense</th>
+                                <th>Savings</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for month, inc, exp in report_data %}
+                            <tr>
+                                <td class="fw-bold text-muted">{{ month }}</td>
+                                <td class="text-success fw-bold">${{ "%.2f"|format(inc) }}</td>
+                                <td class="text-danger fw-bold">${{ "%.2f"|format(exp) }}</td>
+                                <td class="fw-bold {% if inc >= exp %}text-primary{% else %}text-danger{% endif %}">
+                                    ${{ "%.2f"|format(inc - exp) }}
+                                </td>
+                                <td>
+                                    {% if inc >= exp %}
+                                        <span class="badge bg-success-subtle text-success border border-success px-3 w-100 py-2">Surplus</span>
+                                    {% else %}
+                                        <span class="badge bg-danger-subtle text-danger border border-danger px-3 w-100 py-2">Deficit</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="text-center py-4">
+                    <h5 class="fw-bold mb-1 text-dark">Monthly Statement</h5>
+                    <p class="text-muted mb-0 small">
+                        <i class="bi bi-info-circle me-1"></i> Full Monthly Statements are restricted to authorized personnel.
+                    </p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
 
-        endInput.addEventListener('change', () => {
-            if (endInput.value) {
-                startInput.max = endInput.value;
-            } else {
-                startInput.max = "{{ today_date }}";
-            }
-        });
-
-        // Chart Logic
-        const chartCtx = document.getElementById('mainPieChart').getContext('2d');
-        const chartLabels = [{% for label, val in chart_data %}'{{ label }}',{% endfor %}];
-        const chartValues = [{% for label, val in chart_data %}{{ val }},{% endfor %}];
-        
-        let colors = ['#0dcaf0', '#6610f2', '#fd7e14', '#20c997', '#ffc107', '#d63384'];
-        if (chartLabels.includes('Income') && chartLabels.includes('Expense')) {
-            colors = chartLabels.map(l => l === 'Income' ? '#198754' : '#dc3545');
-        }
-
-        new Chart(chartCtx, {
-            type: 'pie',
-            data: {
-                labels: chartLabels,
-                datasets: [{
-                    data: chartValues,
-                    backgroundColor: colors,
-                    borderColor: '#212529',
-                    borderWidth: 2
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: {
-                        position: 'bottom',
-                        labels: { color: '#ffffff', font: { size: 11, weight: 'bold' }, padding: 15 }
-                    }
-                }
-            }
-        });
-    </script>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-</body>
-</html>
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    const chartCtx = document.getElementById('mainPieChart').getContext('2d');
+    new Chart(chartCtx, {
+        type: 'pie',
+        data: {
+            labels: [{% for label, val in chart_data %}'{{ label }}',{% endfor %}],
+            datasets: [{
+                data: [{% for label, val in chart_data %}{{ val }},{% endfor %}],
+                backgroundColor: ['#198754', '#dc3545', '#ffc107', '#0dcaf0'],
+                borderColor: '#212529',
+                borderWidth: 2
+            }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+    });
+</script>
+{% endblock %}
